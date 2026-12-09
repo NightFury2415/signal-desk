@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np, pandas as pd
 from .forecast import shrink
 
-LIMITS = {"max_position": 0.10, "max_sector": 0.30, "cash_floor": 0.10, "max_drawdown": 0.15, "min_edge": 0.04}
+LIMITS = {"max_position": 0.10, "max_sector": 0.30, "cash_floor": 0.10, "max_drawdown": 0.15, "min_edge": 0.0}
 
 def _cap_positions(w: dict, cap: float) -> dict:
     w = dict(w)
@@ -19,7 +19,8 @@ def _cap_positions(w: dict, cap: float) -> dict:
     return w
 
 def construct(p: dict[str, float], vol: dict[str, float], sector: dict[str, str], lim: dict = LIMITS) -> dict[str, float]:
-    score = {c: (p[c] - 0.5) / max(vol.get(c, .02), 1e-4) for c in p if p[c] - 0.5 >= lim["min_edge"]}
+    m = float(np.mean(list(p.values())))        # the target is RELATIVE (beat the index): tilt toward names above the universe average
+    score = {c: (p[c] - m) / max(vol.get(c, .02), 1e-4) for c in p if p[c] - m > lim["min_edge"]}
     if not score: return {}
     tot = sum(score.values()); invest = 1 - lim["cash_floor"]
     w = _cap_positions({c: invest * s / tot for c, s in score.items()}, lim["max_position"])

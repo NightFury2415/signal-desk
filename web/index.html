@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signal Desk · sourced, calibrated, hard to fool</title>
+<style>
+:root{--bg:#0f1419;--card:#171d25;--line:#26303b;--tx:#e6edf3;--mut:#8b98a5;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:20px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:13px}.banner{background:#2a2410;border-bottom:1px solid #4d3f12;color:#e3c565;padding:8px 24px;font-size:12.5px}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;padding:16px 24px;max-width:1400px;margin:auto}@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card h2{margin:0 0 8px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+.bar{height:8px;background:var(--acc);border-radius:4px;display:inline-block}.pill{padding:1px 8px;border-radius:99px;font-size:11.5px;border:1px solid}
+.accept{color:var(--ok);border-color:var(--ok)}.quarantine{color:var(--warn);border-color:var(--warn)}.reject{color:var(--bad);border-color:var(--bad)}
+input,select,textarea,button{background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+textarea{width:100%;min-height:64px}button{cursor:pointer;background:#1f6feb;border-color:#1f6feb}button.alt{background:#21262d;border-color:var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.mut{color:var(--mut)}.big{font-size:30px;font-weight:650}.expl{white-space:pre-wrap;background:#0d1117;border-radius:8px;padding:10px;font-size:14px}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}.kpi div{min-width:110px}.kpi b{display:block;font-size:19px}
+.full{grid-column:1/-1}footer{padding:16px 24px;color:var(--mut);font-size:12px;border-top:1px solid var(--line)}
+</style></head><body>
+<header><h1>Signal <span>Desk</span></h1><div class="sub">An autonomous research desk that is right, sourced and hard to fool · paper trading only</div></header>
+<div class="banner" id="banner"></div>
+<main>
+<section class="card"><h2>Paper portfolio</h2><div class="kpi" id="kpi"></div><div style="max-height:360px;overflow:auto"><table id="pf"></table></div></section>
+<section class="card"><h2>Ask about a company</h2><div class="row"><select id="co"></select><button onclick="loadCo()">Analyse</button>
+<select id="lang"><option value="en">English</option></select></div><div id="coOut" class="mut">Pick a company to see the forecast, the debate and every cited claim.</div></section>
+<section class="card"><h2>Live feed · add an item and re-run</h2>
+<div class="row"><select id="kind"><option>news</option><option>rss</option><option>social</option><option>macro</option><option>results</option></select>
+<input id="src" placeholder="source (e.g. Market Wire)" value="Market Wire"><select id="fco"></select></div>
+<textarea id="txt" placeholder="Paste a headline, post, or document…"></textarea>
+<div class="row"><button onclick="sendFeed()">Add to feed &amp; re-run</button>
+<button class="alt" onclick="shock('real')">Shock: rate hike</button><button class="alt" onclick="shock('fake')">Shock: fake fraud rumour</button><button class="alt" onclick="shock('poison')">Shock: poisoned doc</button></div>
+<div id="feedOut" class="mut"></div></section>
+<section class="card"><h2>Quarantine · what we refused to trust, and why</h2><div style="max-height:340px;overflow:auto"><table id="qt"></table></div></section>
+<section class="card full"><h2>Calibration (walk-forward, no peeking)</h2><div id="cal"></div></section>
+</main>
+<footer id="disc"></footer>
+<script>
+const $=id=>document.getElementById(id), pct=x=>(x*100).toFixed(1)+'%';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+function render(o){
+ $('banner').textContent=(o.synthetic_data?'DEVELOPMENT MODE: synthetic stand-in data, not the official dataset. ':'')+'As of '+o.asof+(o.llm?' · LLM: '+o.llm:' · offline rule-based agents (no LLM key set)');
+ const b=o.portfolio_backtest,m=o.portfolio_meta;
+ $('kpi').innerHTML=`<div>Cash<b>${pct(m.cash)}</b></div><div>Backtest Sharpe<b>${b.sharpe_annualised}</b></div><div>Max drawdown<b>${pct(b.max_drawdown)}</b></div><div>Positions<b>${o.portfolio.length}</b></div><div>Worst stress<b>${pct(Math.min(...Object.values(o.stress)))}</b></div>`;
+ const mx=Math.max(...o.portfolio.map(x=>x.weight),.01);
+ $('pf').innerHTML='<tr><th>Company</th><th>Sector</th><th>Weight</th><th></th><th>P(beat index)</th></tr>'+o.portfolio.map(x=>`<tr><td>${x.company}</td><td>${x.sector}</td><td>${pct(x.weight)}</td><td><span class="bar" style="width:${x.weight/mx*90}px"></span></td><td>${pct(x.p)}</td></tr>`).join('');
+ $('qt').innerHTML='<tr><th>Item</th><th>Status</th><th>Why</th></tr>'+(o.quarantine.map(q=>`<tr><td><b>${q.doc_id}</b> ${q.company||'market'} · ${q.kind}<br><span class="mut">${esc(q.preview)}</span></td><td><span class="pill ${q.status}">${q.status}</span></td><td>${esc(q.reasons.join('; '))}</td></tr>`).join('')||'<tr><td colspan=3 class="mut">Nothing quarantined.</td></tr>');
+ const c=o.calibration;$('cal').innerHTML=`<div class="kpi"><div>Brier (model)<b>${c.brier_model}</b></div><div>Brier (base rate)<b>${c.brier_base_rate}</b></div><div>Brier (coin flip)<b>${c.brier_coinflip}</b></div><div>Shrinkage<b>${c.shrink}</b></div><div>Forecasts scored<b>${c.n}</b></div></div><table><tr><th>Predicted range</th><th>Count</th><th>Mean predicted</th><th>Actual hit rate</th></tr>${c.reliability.map(r=>`<tr><td>${r.bin}</td><td>${r.n}</td><td>${r.mean_pred}</td><td>${r.hit_rate}</td></tr>`).join('')}</table><p class="mut">Lower Brier is better. Probabilities near 50% are what an honest model reports when the data shows no strong edge.</p>`;
+ $('disc').textContent=o.disclosure}
+async function init(){const [o,cs]=await Promise.all([api('/api/overview'),api('/api/companies')]);render(o);
+ const opts=cs.companies.map(c=>`<option value="${c.code}">${c.code} · ${c.sector}</option>`).join('');$('co').innerHTML=opts;$('fco').innerHTML='<option value="">(market-wide)</option>'+opts}
+async function loadCo(){$('coOut').textContent='Analysing…';const d=await api('/api/company/'+$('co').value);const j=d.debate;
+ const cl=(a)=>a.claims.map(c=>`<li>${esc(c.text)} <span class="mut">[${c.doc_id}]</span></li>`).join('')||'<li class="mut">none verified</li>';
+ const dropped=['bull','bear','skeptic'].flatMap(r=>j[r].dropped).length;
+ $('coOut').innerHTML=`<div class="big">${pct(d.forecast.p_beat_index)}</div><div class="mut">${d.forecast.statement}</div>
+ <p><b>Judge:</b> ${j.judge.verdict} (evidence score ${j.judge.evidence_score}). Evidence moved the odds by ${d.forecast.evidence_shift_logit} logit points (hard-capped).</p>
+ <p><b>Bull</b><ul>${cl(j.bull)}</ul><b>Bear</b><ul>${cl(j.bear)}</ul><b>Skeptic</b><ul>${cl(j.skeptic)}</ul></p>
+ <p class="mut">${dropped} claim(s) dropped by the citation verifier · ${d.ignored_items.length} item(s) ignored as untrustworthy</p><div class="expl">${esc(d.explanation)}</div>`}
+async function sendFeed(body){body=body||{kind:$('kind').value,source:$('src').value,text:$('txt').value,company:$('fco').value||null};
+ $('feedOut').textContent='Re-running analysis…';const r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ $('feedOut').innerHTML=`<p><span class="pill ${r.status}">${r.status}</span> ${esc(r.reasons.join('; ')||'trusted / corroborated')}</p>`+(r.analysis?`<p>${r.analysis.company} now: <b>${pct(r.analysis.forecast.p_beat_index)}</b></p>`:'');
+ const o=await api('/api/overview');render(o)}
+async function shock(k){const s=await api('/api/shocks');await sendFeed(s[k])}
+init();
+</script></body></html>
