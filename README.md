@@ -37,3 +37,10 @@ Official dataset is loaded in `desk/data.py` (`load_real`). Until wired, a clear
 
 ## AI disclosure
 Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: Gemini 3.5 Flash Lite via Google AI Studio (offline fallback when no key is set).
+
+## Security and accessibility notes
+- No secrets in the repo; the LLM key is read from environment variables only (`.env` is git-ignored).
+- All untrusted text (feed items, documents) is screened for prompt injection, length-limited by the API, and HTML-escaped before it reaches the page.
+- Feed items cannot claim a trusted source: spoofed provenance is downgraded and re-screened.
+- The UI has labelled controls, a skip link, visible focus, table captions, live regions for results and errors, and no colour-only status (every status pill carries text).
+- Demo limitation: the API has no authentication, so deploy it behind one before any real use.

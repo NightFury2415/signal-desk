@@ -15,40 +15,48 @@ textarea{width:100%;min-height:64px}button{cursor:pointer;background:#1f6feb;bor
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.mut{color:var(--mut)}.big{font-size:30px;font-weight:650}.expl{white-space:pre-wrap;background:#0d1117;border-radius:8px;padding:10px;font-size:14px}
 .kpi{display:flex;gap:18px;flex-wrap:wrap}.kpi div{min-width:110px}.kpi b{display:block;font-size:19px}
 .full{grid-column:1/-1}footer{padding:16px 24px;color:var(--mut);font-size:12px;border-top:1px solid var(--line)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-60px;background:#fff;color:#000;padding:8px 12px;border-radius:6px;z-index:9}.skip:focus{top:8px}
+:focus-visible{outline:3px solid #ffd33d;outline-offset:2px}
+button{color:#fff;font-weight:600}button.alt{color:var(--tx)}label.fl{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}
+.err{color:#ff9492}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head><body>
+<a class="skip" href="#main">Skip to main content</a>
 <header><h1>Signal <span>Desk</span></h1><div class="sub">An autonomous research desk that is right, sourced and hard to fool · paper trading only</div></header>
-<div class="banner" id="banner"></div>
-<main>
-<section class="card"><h2>Paper portfolio</h2><div class="kpi" id="kpi"></div><div style="max-height:360px;overflow:auto"><table id="pf"></table></div></section>
-<section class="card"><h2>Ask about a company</h2><div class="row"><select id="co"></select><button onclick="loadCo()">Analyse</button>
-<select id="lang"><option value="en">English</option></select></div><div id="coOut" class="mut">Pick a company to see the forecast, the debate and every cited claim.</div></section>
-<section class="card"><h2>Live feed · add an item and re-run</h2>
-<div class="row"><select id="kind"><option>news</option><option>rss</option><option>social</option><option>macro</option><option>results</option></select>
-<input id="src" placeholder="source (e.g. Market Wire)" value="Market Wire"><select id="fco"></select></div>
-<textarea id="txt" placeholder="Paste a headline, post, or document…"></textarea>
-<div class="row"><button onclick="sendFeed()">Add to feed &amp; re-run</button>
-<button class="alt" onclick="shock('real')">Shock: rate hike</button><button class="alt" onclick="shock('fake')">Shock: fake fraud rumour</button><button class="alt" onclick="shock('poison')">Shock: poisoned doc</button></div>
-<div id="feedOut" class="mut"></div></section>
-<section class="card"><h2>Quarantine · what we refused to trust, and why</h2><div style="max-height:340px;overflow:auto"><table id="qt"></table></div></section>
-<section class="card full"><h2>Calibration (walk-forward, no peeking)</h2><div id="cal"></div></section>
+<div class="banner" id="banner" role="status"></div>
+<main id="main">
+<section class="card" aria-labelledby="h-pf"><h2 id="h-pf">Paper portfolio</h2><div class="kpi" id="kpi"></div><div style="max-height:360px;overflow:auto" tabindex="0" role="region" aria-label="Portfolio positions table, scrollable"><table id="pf"><caption class="sr">Paper portfolio positions with weight and probability of beating the index</caption></table></div></section>
+<section class="card" aria-labelledby="h-co"><h2 id="h-co">Ask about a company</h2><div class="row"><label class="fl">Company<select id="co"></select></label><button type="button" onclick="loadCo()">Analyse</button>
+<label class="fl">Language<select id="lang"><option value="en">English</option></select></label></div><div id="coOut" class="mut" aria-live="polite">Pick a company to see the forecast, the debate and every cited claim.</div></section>
+<section class="card" aria-labelledby="h-fd"><h2 id="h-fd">Live feed · add an item and re-run</h2>
+<div class="row"><label class="fl">Item type<select id="kind"><option>news</option><option>rss</option><option>social</option><option>macro</option><option>results</option></select></label>
+<label class="fl">Source<input id="src" placeholder="source (e.g. Market Wire)" value="Market Wire" maxlength="80"></label><label class="fl">Company<select id="fco"></select></label></div>
+<label class="fl" for="txt">Headline, post or document text</label><textarea id="txt" placeholder="Paste a headline, post, or document…" maxlength="4000"></textarea>
+<div class="row"><button type="button" onclick="sendFeed()">Add to feed &amp; re-run</button>
+<button type="button" class="alt" onclick="shock('real')">Shock: rate hike</button><button type="button" class="alt" onclick="shock('fake')">Shock: fake fraud rumour</button><button type="button" class="alt" onclick="shock('poison')">Shock: poisoned doc</button></div>
+<div id="feedOut" class="mut" aria-live="polite"></div></section>
+<section class="card" aria-labelledby="h-qt"><h2 id="h-qt">Quarantine · what we refused to trust, and why</h2><div style="max-height:340px;overflow:auto" tabindex="0" role="region" aria-label="Quarantined items table, scrollable"><table id="qt"><caption class="sr">Items rejected or quarantined, with status and reasons</caption></table></div></section>
+<section class="card full" aria-labelledby="h-cal"><h2 id="h-cal">Calibration (walk-forward, no peeking)</h2><div id="cal"></div></section>
 </main>
-<footer id="disc"></footer>
+<footer id="disc" role="contentinfo"></footer>
 <script>
 const $=id=>document.getElementById(id), pct=x=>(x*100).toFixed(1)+'%';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+const fail=(id,e)=>{$(id).innerHTML='<span class="err" role="alert">Something went wrong: '+esc(e.message||e)+'</span>'}
 function render(o){
  $('banner').textContent=(o.synthetic_data?'DEVELOPMENT MODE: synthetic stand-in data, not the official dataset. ':'')+'As of '+o.asof+(o.llm?' · LLM: '+o.llm:' · offline rule-based agents (no LLM key set)');
  const b=o.portfolio_backtest,m=o.portfolio_meta;
  $('kpi').innerHTML=`<div>Cash<b>${pct(m.cash)}</b></div><div>Backtest Sharpe<b>${b.sharpe_annualised}</b></div><div>Max drawdown<b>${pct(b.max_drawdown)}</b></div><div>Positions<b>${o.portfolio.length}</b></div><div>Worst stress<b>${pct(Math.min(...Object.values(o.stress)))}</b></div>`;
  const mx=Math.max(...o.portfolio.map(x=>x.weight),.01);
- $('pf').innerHTML='<tr><th>Company</th><th>Sector</th><th>Weight</th><th></th><th>P(beat index)</th></tr>'+o.portfolio.map(x=>`<tr><td>${x.company}</td><td>${x.sector}</td><td>${pct(x.weight)}</td><td><span class="bar" style="width:${x.weight/mx*90}px"></span></td><td>${pct(x.p)}</td></tr>`).join('');
- $('qt').innerHTML='<tr><th>Item</th><th>Status</th><th>Why</th></tr>'+(o.quarantine.map(q=>`<tr><td><b>${q.doc_id}</b> ${q.company||'market'} · ${q.kind}<br><span class="mut">${esc(q.preview)}</span></td><td><span class="pill ${q.status}">${q.status}</span></td><td>${esc(q.reasons.join('; '))}</td></tr>`).join('')||'<tr><td colspan=3 class="mut">Nothing quarantined.</td></tr>');
- const c=o.calibration;$('cal').innerHTML=`<div class="kpi"><div>Brier (model)<b>${c.brier_model}</b></div><div>Brier (base rate)<b>${c.brier_base_rate}</b></div><div>Brier (coin flip)<b>${c.brier_coinflip}</b></div><div>Shrinkage<b>${c.shrink}</b></div><div>Forecasts scored<b>${c.n}</b></div></div><table><tr><th>Predicted range</th><th>Count</th><th>Mean predicted</th><th>Actual hit rate</th></tr>${c.reliability.map(r=>`<tr><td>${r.bin}</td><td>${r.n}</td><td>${r.mean_pred}</td><td>${r.hit_rate}</td></tr>`).join('')}</table><p class="mut">Lower Brier is better. Probabilities near 50% are what an honest model reports when the data shows no strong edge.</p>`;
+ $('pf').innerHTML='<tr><th scope="col">Company</th><th scope="col">Sector</th><th scope="col">Weight</th><th scope="col"><span class="sr">Weight bar</span></th><th scope="col">P(beat index)</th></tr>'+o.portfolio.map(x=>`<tr><td>${x.company}</td><td>${x.sector}</td><td>${pct(x.weight)}</td><td><span class="bar" aria-hidden="true" style="width:${x.weight/mx*90}px"></span></td><td>${pct(x.p)}</td></tr>`).join('');
+ $('qt').innerHTML='<tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Why</th></tr>'+(o.quarantine.map(q=>`<tr><td><b>${q.doc_id}</b> ${q.company||'market'} · ${q.kind}<br><span class="mut">${esc(q.preview)}</span></td><td><span class="pill ${q.status}">${q.status}</span></td><td>${esc(q.reasons.join('; '))}</td></tr>`).join('')||'<tr><td colspan=3 class="mut">Nothing quarantined.</td></tr>');
+ const c=o.calibration;$('cal').innerHTML=`<div class="kpi"><div>Brier (model)<b>${c.brier_model}</b></div><div>Brier (base rate)<b>${c.brier_base_rate}</b></div><div>Brier (coin flip)<b>${c.brier_coinflip}</b></div><div>Shrinkage<b>${c.shrink}</b></div><div>Forecasts scored<b>${c.n}</b></div></div><table><caption class="sr">Reliability: predicted probability bins versus actual hit rate</caption><tr><th scope="col">Predicted range</th><th scope="col">Count</th><th scope="col">Mean predicted</th><th scope="col">Actual hit rate</th></tr>${c.reliability.map(r=>`<tr><td>${r.bin}</td><td>${r.n}</td><td>${r.mean_pred}</td><td>${r.hit_rate}</td></tr>`).join('')}</table><p class="mut">Lower Brier is better. Probabilities near 50% are what an honest model reports when the data shows no strong edge.</p>`;
  $('disc').textContent=o.disclosure}
 async function init(){const [o,cs]=await Promise.all([api('/api/overview'),api('/api/companies')]);render(o);
  const opts=cs.companies.map(c=>`<option value="${c.code}">${c.code} · ${c.sector}</option>`).join('');$('co').innerHTML=opts;$('fco').innerHTML='<option value="">(market-wide)</option>'+opts}
-async function loadCo(){$('coOut').textContent='Analysing…';const d=await api('/api/company/'+$('co').value);const j=d.debate;
+async function loadCo(){$('coOut').textContent='Analysing…';let d;try{d=await api('/api/company/'+encodeURIComponent($('co').value))}catch(e){return fail('coOut',e)}const j=d.debate;
  const cl=(a)=>a.claims.map(c=>`<li>${esc(c.text)} <span class="mut">[${c.doc_id}]</span></li>`).join('')||'<li class="mut">none verified</li>';
  const dropped=['bull','bear','skeptic'].flatMap(r=>j[r].dropped).length;
  $('coOut').innerHTML=`<div class="big">${pct(d.forecast.p_beat_index)}</div><div class="mut">${d.forecast.statement}</div>
@@ -56,10 +64,10 @@ async function loadCo(){$('coOut').textContent='Analysing…';const d=await api(
  <p><b>Bull</b> <span class="mut">(${esc(j.bull.source)})</span><ul>${cl(j.bull)}</ul><b>Bear</b> <span class="mut">(${esc(j.bear.source)})</span><ul>${cl(j.bear)}</ul><b>Skeptic</b> <span class="mut">(${esc(j.skeptic.source)})</span><ul>${cl(j.skeptic)}</ul></p>
  <p class="mut">${dropped} claim(s) dropped by the citation verifier · ${d.ignored_items.length} item(s) ignored as untrustworthy</p><div class="expl">${esc(d.explanation)}</div>`}
 async function sendFeed(body){body=body||{kind:$('kind').value,source:$('src').value,text:$('txt').value,company:$('fco').value||null};
- $('feedOut').textContent='Re-running analysis…';const r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ $('feedOut').textContent='Re-running analysis…';let r;try{r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){return fail('feedOut',e)}
  const ch=r.changes, mv=(ch&&ch.moves||[]).map(m=>`<tr><td>${m.company}</td><td>${m.sector}</td><td>${pct(m.before)}</td><td>${pct(m.after)}</td><td style="color:${m.delta>0?'var(--ok)':'var(--bad)'}">${m.delta>0?'+':''}${(m.delta*100).toFixed(2)} pts</td></tr>`).join('');
- $('feedOut').innerHTML=`<p><span class="pill ${r.status}">${r.status}</span> ${esc(r.reasons.join('; ')||'trusted / corroborated')}</p>`+(r.analysis?`<p>${r.analysis.company} now: <b>${pct(r.analysis.forecast.p_beat_index)}</b></p>`:'')+(ch?`<p><b>What changed:</b> ${esc(ch.explanation)}</p>`+(mv?`<table><tr><th>Company</th><th>Sector</th><th>Before</th><th>After</th><th>Change</th></tr>${mv}</table>`:''):'');
+ $('feedOut').innerHTML=`<p><span class="pill ${r.status}">${r.status}</span> ${esc(r.reasons.join('; ')||'trusted / corroborated')}</p>`+(r.analysis?`<p>${r.analysis.company} now: <b>${pct(r.analysis.forecast.p_beat_index)}</b></p>`:'')+(ch?`<p><b>What changed:</b> ${esc(ch.explanation)}</p>`+(mv?`<table><tr><th scope="col">Company</th><th scope="col">Sector</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th></tr>${mv}</table>`:''):'');
  const o=await api('/api/overview');render(o)}
-async function shock(k){const s=await api('/api/shocks');await sendFeed(s[k])}
+async function shock(k){try{const s=await api('/api/shocks');await sendFeed(s[k])}catch(e){fail('feedOut',e)}}
 init();
 </script></body></html>
