@@ -27,8 +27,13 @@ Live judging: `POST /api/feed` (or the UI form) adds an item and re-runs the scr
 
 Optional LLM agents: set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`) or `OPENAI_API_KEY` (+ `OPENAI_BASE_URL`); `DESK_MODEL` overrides. Without a key, agents use deterministic rule-based extraction, and the citation verifier applies either way.
 
-## Data
-Official dataset is loaded in `desk/data.py` (`load_real`). Until wired, a clearly labelled **synthetic** development market is used (`desk/synth.py`); the UI shows a banner when it is active. No attempt is made to deanonymise companies or dates, and no external market data is used.
+## Data sources
+- **Prices and volume:** Yahoo Finance via the `yfinance` library (NSE tickers, `.NS`), 47 large-cap Indian companies, 2 years of daily data.
+- **News headlines:** Yahoo Finance company news, screened for prompt injection, hype and uncorroborated claims before use.
+- **Official filings:** NSE corporate announcements (276 in the committed snapshot, Oct to Dec 2026), fetched by `desk/nse.py` and tagged as exchange filings; skipped silently if NSE refuses. Set `DESK_NSE=0` to skip.
+- **Live feed:** judges (or you) can add any item in the UI; it is screened and the analysis re-runs.
+- Refresh with `python -m desk.live` (writes `data/snapshot/`). The app uses the snapshot so it still runs offline. `DESK_DATA=live` forces a fresh download; `DESK_DATA=synthetic` uses the synthetic test market used by the unit tests.
+- Data is used for research and education under Yahoo's terms; it is not investment advice and nothing here trades real money.
 
 ## Known limitations (honest)
 - Provenance in the live feed is by source allow-list, which a real deployment would replace with authenticated publishers.
@@ -44,3 +49,11 @@ Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: G
 - Feed items cannot claim a trusted source: spoofed provenance is downgraded and re-screened.
 - The UI has labelled controls, a skip link, visible focus, table captions, live regions for results and errors, and no colour-only status (every status pill carries text).
 - Demo limitation: the API has no authentication, so deploy it behind one before any real use.
+
+## Deploy
+`Dockerfile` included (uses the committed snapshot, so it runs without outbound market-data access). Example on Google Cloud Run:
+`gcloud run deploy signal-desk --source . --region asia-south1 --allow-unauthenticated --set-env-vars OPENAI_API_KEY=...,OPENAI_BASE_URL=...,DESK_MODEL=...` (leave the env vars out to run rule-based/offline).
+
+## Cost and engineering notes
+- LLM calls happen only when a company is analysed, results are cached per data state, translations are cached, and every LLM claim is re-verified by code, so a wrong or manipulated model output cannot reach the user unsourced.
+- Plain-language explanations can be translated to Hindi, Tamil, Telugu, Bengali or Marathi (needs an LLM key; falls back to English otherwise).

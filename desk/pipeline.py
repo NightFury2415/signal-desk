@@ -12,19 +12,20 @@ from .trust import screen_all, sanitize, assess
 TRUSTED_SOURCES = {"Exchange filing", "Earnings call", "RBI", "NSE", "BSE", "SEBI"}
 TRUSTED_KINDS = {"filing", "results", "transcript", "macro", "exchange"}
 RATE_SENSITIVE = {"Banking": -.45, "Auto": -.4, "Metals": -.2}
+LANGS = {"en": "English", "hi": "Hindi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali", "mr": "Marathi"}
 DISCLOSURE = ("Education and research only, not investment advice. Paper trading only: no real money or live trades. "
               "Forecasts are probabilities, not promises; past or simulated results do not predict future returns, and you can lose money investing.")
 
 class Desk:
     def __init__(self, data: dict):
         self.prices, self.volume, self.sector = data["prices"], data["volume"], data["sector"]
-        self.synthetic = bool(data.get("synthetic")); self.store = DocStore(data["docs"])
+        self.synthetic = bool(data.get("synthetic")); self.source = data.get("source", "synthetic test data"); self.store = DocStore(data["docs"])
         self.asof = self.prices.index[-1]; self.ret = self.prices.pct_change(); self._n_live = 0
         self.verdicts = screen_all(self.store)
         fcs, self.report, self.bt, self.lam = fc.forecast_now(self.prices, self.volume)
         self.model_p = {c: v["model_p"] for c, v in fcs.items()}
         self.pbt, _ = pf.backtest_portfolio(self.bt, self.lam, self.prices, self.sector)
-        self._cache: dict = {}
+        self._cache: dict = {}; self._tr: dict = {}
 
     # ---- evidence ----
     def blocked(self) -> set[str]:
@@ -83,7 +84,7 @@ class Desk:
         w, st, meta = pf.risk_managed(probs, vol, self.sector, self.ret.dropna().iloc[-250:])
         top = sorted(probs.items(), key=lambda x: -x[1])
         return {
-            "asof": self.asof, "synthetic_data": self.synthetic, "llm": llm.provider() and llm.model_name(),
+            "asof": self.asof, "synthetic_data": self.synthetic, "data_source": self.source, "llm": llm.provider() and llm.model_name(),
             "portfolio": [{"company": c, "sector": self.sector[c], "weight": v, "p": round(probs[c], 3)} for c, v in sorted(w.items(), key=lambda x: -x[1])],
             "portfolio_meta": meta, "stress": st, "limits": pf.LIMITS, "portfolio_backtest": self.pbt, "calibration": self.report,
             "top_forecasts": [{"company": c, "p": round(p, 3)} for c, p in top[:5]],
@@ -99,14 +100,14 @@ class Desk:
                         "reasons": v.reasons, "preview": sanitize(d.text)[:140]})
         return out[::-1]                           # newest first
 
-    def company(self, c: str, use_llm: bool = True) -> dict:
+    def company(self, c: str, use_llm: bool = True, lang: str = "en") -> dict:
         ev = self.evidence(c, use_llm); p = self.probability(c, ev)
         rejected = [q for q in self.quarantine() if q["company"] == c]
         return {"company": c, "sector": self.sector[c], "asof": self.asof,
                 "forecast": {"p_beat_index": round(p, 3), "model_p": round(self.model_p[c], 3), "horizon_days": fc.H,
                              "evidence_shift_logit": round(float(np.clip(ev["score"] * fc.EVID_CAP, -fc.EVID_CAP, fc.EVID_CAP)), 3),
                              "statement": f"{p:.0%} chance to beat the market index over the next {fc.H} trading days"},
-                "debate": ev, "ignored_items": rejected, "explanation": self.explain(c, p, ev, rejected), "disclosure": DISCLOSURE}
+                "debate": ev, "ignored_items": rejected, "explanation": self.explain(c, p, ev, rejected, lang if use_llm else "en"), "language": lang if (use_llm and llm.provider()) else "en", "disclosure": DISCLOSURE}
 
     def explain(self, c, p, ev, rejected, lang: str = "en") -> str:
         bull = ev["bull"]["claims"][:2]; bear = ev["bear"]["claims"][:2]
@@ -118,9 +119,12 @@ class Desk:
         if rejected: lines.append(f"What we ignored: {len(rejected)} item(s) about {c} were kept out of the analysis (e.g. {rejected[0]['reasons'][0]}).")
         lines.append(f"How reliable are such forecasts? In walk-forward testing the model's Brier score was {self.report['brier_model']} versus {self.report['brier_coinflip']} for a coin flip (lower is better).")
         text = "\n\n".join(lines)
-        if lang != "en" and llm.provider():
-            t = llm.complete("Translate faithfully for a first-time investor. Keep numbers and [doc ids] unchanged.", f"Translate to {lang}:\n{text}")
-            if t: return t
+        if lang in LANGS and lang != "en" and llm.provider():
+            key = (lang, text)
+            if key in self._tr: return self._tr[key]
+            t = llm.complete("You translate investor education text faithfully and simply for a first-time investor. Keep every number, percentage and [doc id] exactly unchanged, keep quotes as written, add nothing, and keep the risk wording: this is education, not advice.",
+                             f"Translate into {LANGS[lang]}:\n{text}")
+            if t: self._tr[key] = t; return t
         return text
 
     # ---- live feed ----
