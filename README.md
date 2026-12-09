@@ -36,4 +36,4 @@ Official dataset is loaded in `desk/data.py` (`load_real`). Until wired, a clear
 - Rule-based sentiment is crude; the LLM path improves extraction but is always re-verified.
 
 ## AI disclosure
-Built with Claude (Anthropic) as an AI coding assistant during the hackathon. Runtime models, if enabled, are listed in the UI banner.
+Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: Gemini 3.5 Flash Lite via Google AI Studio (offline fallback when no key is set).

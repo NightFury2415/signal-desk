@@ -51,6 +51,8 @@ class Desk:
         ev["raw_score"] = float(ev["judge"]["evidence_score"] + mt)
         # forecast target is RELATIVE (beat the index), so evidence is centred on the cross-section
         ev["score"] = float(np.clip(ev["raw_score"] - self._ev_mean(), -1, 1))
+        j = ev["judge"]; j["absolute_score"] = j["evidence_score"]; j["evidence_score"] = round(ev["score"], 3)
+        j["verdict"] = ("more constructive than peers" if ev["score"] > .05 else "more cautious than peers" if ev["score"] < -.05 else "in line with peers")
         return ev
 
     def _ev_mean(self) -> float:

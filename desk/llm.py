@@ -12,8 +12,13 @@ def provider() -> str | None:
 def model_name() -> str:
     return os.getenv("DESK_MODEL") or ("claude-sonnet-5-5" if provider() == "anthropic" else "gpt-4o-mini")
 
-def complete(system: str, user: str, max_tokens: int = 900, timeout: float = 40.0) -> str | None:
-    p = provider()
+STATE = {"error": None}
+
+def _gemini() -> bool:
+    return "generativelanguage.googleapis.com" in os.getenv("OPENAI_BASE_URL", "")
+
+def complete(system: str, user: str, max_tokens: int = 3000, timeout: float = 60.0) -> str | None:
+    p = provider(); STATE["error"] = None
     if not p: return None
     try:
         if p == "anthropic":
@@ -23,16 +28,27 @@ def complete(system: str, user: str, max_tokens: int = 900, timeout: float = 40.
                       "messages": [{"role": "user", "content": user}]})
             r.raise_for_status(); return "".join(b.get("text", "") for b in r.json()["content"])
         base = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
-        r = httpx.post(f"{base}/chat/completions", timeout=timeout, headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
-            json={"model": model_name(), "max_tokens": max_tokens,
-                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
-        r.raise_for_status(); return r.json()["choices"][0]["message"]["content"]
-    except Exception:
-        return None            # any failure -> caller falls back to offline logic
+        body = {"model": model_name(), "max_tokens": max_tokens,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        hdr = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
+        if _gemini(): body["reasoning_effort"] = "low"          # 2.5 models spend hidden tokens thinking; keep it cheap
+        r = httpx.post(f"{base}/chat/completions", timeout=timeout, headers=hdr, json=body)
+        if r.status_code == 400 and "reasoning_effort" in body:    # model/endpoint does not accept it: retry plain
+            body.pop("reasoning_effort"); r = httpx.post(f"{base}/chat/completions", timeout=timeout, headers=hdr, json=body)
+        r.raise_for_status()
+        out = r.json()["choices"][0]["message"].get("content")
+        if not out: STATE["error"] = "model returned empty content"
+        return out
+    except httpx.HTTPStatusError as e:
+        STATE["error"] = f"HTTP {e.response.status_code}: {e.response.text[:200]}"
+    except Exception as e:
+        STATE["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+    return None            # any failure -> caller falls back to offline logic
 
 def complete_json(system: str, user: str, **kw):
     out = complete(system, user, **kw)
     if not out: return None
     m = re.search(r"(\{.*\}|\[.*\])", out, re.S)
     try: return json.loads(m.group(1)) if m else None
-    except Exception: return None
+    except Exception:
+        STATE["error"] = "could not parse model output as JSON"; return None

@@ -52,8 +52,8 @@ async function loadCo(){$('coOut').textContent='Analysing…';const d=await api(
  const cl=(a)=>a.claims.map(c=>`<li>${esc(c.text)} <span class="mut">[${c.doc_id}]</span></li>`).join('')||'<li class="mut">none verified</li>';
  const dropped=['bull','bear','skeptic'].flatMap(r=>j[r].dropped).length;
  $('coOut').innerHTML=`<div class="big">${pct(d.forecast.p_beat_index)}</div><div class="mut">${d.forecast.statement}</div>
- <p><b>Judge:</b> ${j.judge.verdict} (evidence score ${j.judge.evidence_score}). Evidence moved the odds by ${d.forecast.evidence_shift_logit} logit points (hard-capped).</p>
- <p><b>Bull</b><ul>${cl(j.bull)}</ul><b>Bear</b><ul>${cl(j.bear)}</ul><b>Skeptic</b><ul>${cl(j.skeptic)}</ul></p>
+ <p><b>Judge:</b> ${j.judge.verdict} (evidence score vs peers ${j.judge.evidence_score}). Evidence moved the odds by ${d.forecast.evidence_shift_logit} logit points (hard-capped).</p>
+ <p><b>Bull</b> <span class="mut">(${esc(j.bull.source)})</span><ul>${cl(j.bull)}</ul><b>Bear</b> <span class="mut">(${esc(j.bear.source)})</span><ul>${cl(j.bear)}</ul><b>Skeptic</b> <span class="mut">(${esc(j.skeptic.source)})</span><ul>${cl(j.skeptic)}</ul></p>
  <p class="mut">${dropped} claim(s) dropped by the citation verifier · ${d.ignored_items.length} item(s) ignored as untrustworthy</p><div class="expl">${esc(d.explanation)}</div>`}
 async function sendFeed(body){body=body||{kind:$('kind').value,source:$('src').value,text:$('txt').value,company:$('fco').value||null};
  $('feedOut').textContent='Re-running analysis…';const r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

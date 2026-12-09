@@ -46,6 +46,12 @@ def feed(item: FeedItem):
     if item.company and item.company not in desk().sector: raise HTTPException(404, "unknown company code")
     return desk().add_item(item.kind, item.source, item.text, item.company, item.date)
 
+@app.get("/api/llm_check")
+def llm_check():
+    from . import llm
+    out = llm.complete("Reply with the single word OK.", "ping", max_tokens=200)
+    return {"provider": llm.provider(), "model": llm.model_name() if llm.provider() else None, "ok": bool(out), "reply": (out or "")[:40], "error": llm.STATE["error"]}
+
 @app.get("/api/shocks")
 def shocks(): return SHOCKS
 
