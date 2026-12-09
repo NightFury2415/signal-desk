@@ -2,7 +2,10 @@
 from __future__ import annotations
 import os
 from functools import lru_cache
-from fastapi import FastAPI, HTTPException
+import time
+from collections import defaultdict, deque
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from .data import load
@@ -10,6 +13,27 @@ from .pipeline import Desk, LANGS
 
 app = FastAPI(title="Signal Desk", description="Sourced, calibrated, manipulation-resistant research desk. Paper trading only.")
 WEB = os.path.join(os.path.dirname(__file__), "..", "web")
+
+# --- basic hardening: security headers, per-client rate limit on write/LLM endpoints, no stack traces to clients ---
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+_HITS: dict[str, deque] = defaultdict(deque)
+LIMIT, WINDOW = int(os.getenv("DESK_RATE_LIMIT", "30")), 60.0          # requests per minute per client on costly endpoints
+
+@app.middleware("http")
+async def harden(request: Request, call_next):
+    if request.url.path.startswith("/api/") and (request.method == "POST" or "/company/" in request.url.path):
+        q, now = _HITS[request.client.host if request.client else "?"], time.time()
+        while q and now - q[0] > WINDOW: q.popleft()
+        if len(q) >= LIMIT: return JSONResponse({"detail": "rate limit exceeded, try again in a minute"}, status_code=429)
+        q.append(now)
+    try:
+        resp = await call_next(request)
+    except Exception:                                                    # never leak internals
+        resp = JSONResponse({"detail": "internal error"}, status_code=500)
+    resp.headers.update({"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                         "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()"})
+    return resp
 
 @lru_cache(maxsize=1)
 def desk() -> Desk: return Desk(load())
@@ -54,6 +78,7 @@ def feed(item: FeedItem):
 
 @app.get("/api/llm_check")
 def llm_check():
+    if os.getenv("DESK_DEBUG") != "1": raise HTTPException(404, "not found")      # diagnostics are off unless explicitly enabled
     from . import llm
     out = llm.complete("Reply with the single word OK.", "ping", max_tokens=200)
     return {"provider": llm.provider(), "model": llm.model_name() if llm.provider() else None, "ok": bool(out), "reply": (out or "")[:40], "error": llm.STATE["error"]}

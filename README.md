@@ -48,6 +48,7 @@ Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: G
 - All untrusted text (feed items, documents) is screened for prompt injection, length-limited by the API, and HTML-escaped before it reaches the page.
 - Feed items cannot claim a trusted source: spoofed provenance is downgraded and re-screened.
 - The UI has labelled controls, a skip link, visible focus, table captions, live regions for results and errors, and no colour-only status (every status pill carries text).
+- API responses carry a strict Content-Security-Policy, nosniff, frame-deny and no-referrer headers; costly endpoints are rate-limited per client (`DESK_RATE_LIMIT`); errors never expose stack traces; the LLM diagnostics endpoint is off unless `DESK_DEBUG=1`; request bodies are length-validated. See `.env.example`.
 - Demo limitation: the API has no authentication, so deploy it behind one before any real use.
 
 ## Deploy

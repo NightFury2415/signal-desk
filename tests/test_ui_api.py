@@ -47,3 +47,16 @@ def test_feed_input_validation():
 
 def test_html_escaping_of_untrusted_text_in_ui_code():
     assert "esc(q.preview)" in HTML and "esc(c.text)" in HTML                         # untrusted text is escaped before innerHTML
+
+def test_security_headers_and_debug_endpoint_off_by_default():
+    r = client.get("/api/overview")
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and "default-src 'self'" in r.headers["Content-Security-Policy"]
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert client.get("/api/llm_check").status_code == 404
+
+def test_rate_limit_on_feed(monkeypatch):
+    import desk.api as api
+    api._HITS.clear(); monkeypatch.setattr(api, "LIMIT", 3)
+    codes = [client.post("/api/feed", json={"text": "routine headline text", "kind": "news", "source": "x"}).status_code for _ in range(5)]
+    assert codes[:3] == [200, 200, 200] and codes[3:] == [429, 429]
+    api._HITS.clear()
