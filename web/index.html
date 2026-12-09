@@ -57,7 +57,8 @@ async function loadCo(){$('coOut').textContent='Analysing…';const d=await api(
  <p class="mut">${dropped} claim(s) dropped by the citation verifier · ${d.ignored_items.length} item(s) ignored as untrustworthy</p><div class="expl">${esc(d.explanation)}</div>`}
 async function sendFeed(body){body=body||{kind:$('kind').value,source:$('src').value,text:$('txt').value,company:$('fco').value||null};
  $('feedOut').textContent='Re-running analysis…';const r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- $('feedOut').innerHTML=`<p><span class="pill ${r.status}">${r.status}</span> ${esc(r.reasons.join('; ')||'trusted / corroborated')}</p>`+(r.analysis?`<p>${r.analysis.company} now: <b>${pct(r.analysis.forecast.p_beat_index)}</b></p>`:'');
+ const ch=r.changes, mv=(ch&&ch.moves||[]).map(m=>`<tr><td>${m.company}</td><td>${m.sector}</td><td>${pct(m.before)}</td><td>${pct(m.after)}</td><td style="color:${m.delta>0?'var(--ok)':'var(--bad)'}">${m.delta>0?'+':''}${(m.delta*100).toFixed(2)} pts</td></tr>`).join('');
+ $('feedOut').innerHTML=`<p><span class="pill ${r.status}">${r.status}</span> ${esc(r.reasons.join('; ')||'trusted / corroborated')}</p>`+(r.analysis?`<p>${r.analysis.company} now: <b>${pct(r.analysis.forecast.p_beat_index)}</b></p>`:'')+(ch?`<p><b>What changed:</b> ${esc(ch.explanation)}</p>`+(mv?`<table><tr><th>Company</th><th>Sector</th><th>Before</th><th>After</th><th>Change</th></tr>${mv}</table>`:''):'');
  const o=await api('/api/overview');render(o)}
 async function shock(k){const s=await api('/api/shocks');await sendFeed(s[k])}
 init();

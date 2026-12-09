@@ -97,7 +97,7 @@ class Desk:
             d = self.store.get(i)
             out.append({"doc_id": i, "company": d.company, "kind": d.kind, "source": d.source, "status": v.status,
                         "reasons": v.reasons, "preview": sanitize(d.text)[:140]})
-        return out
+        return out[::-1]                           # newest first
 
     def company(self, c: str, use_llm: bool = True) -> dict:
         ev = self.evidence(c, use_llm); p = self.probability(c, ev)
@@ -126,6 +126,7 @@ class Desk:
     # ---- live feed ----
     def add_item(self, kind: str, source: str, text: str, company: str | None = None, when: str | None = None) -> dict:
         notes = []
+        before = {x["company"]: x["weight"] for x in self.overview()["portfolio"]}
         if kind in TRUSTED_KINDS and source not in TRUSTED_SOURCES:
             notes.append(f"claimed kind '{kind}' but source '{source}' is not an authenticated publisher: downgraded to untrusted 'rss'"); kind = "rss"
         self._n_live += 1
@@ -134,5 +135,26 @@ class Desk:
         v = self.verdicts[d.doc_id]
         out = {"doc_id": d.doc_id, "status": v.status, "reasons": v.reasons + notes, "trust": v.trust}
         if company and company in self.prices.columns: out["analysis"] = self.company(company, use_llm=False)
-        out["overview"] = {k: v for k, v in self.overview().items() if k in ("portfolio", "quarantine", "portfolio_meta", "stress")}
+        ov = self.overview(); after = {x["company"]: x["weight"] for x in ov["portfolio"]}
+        out["overview"] = {k: v for k, v in ov.items() if k in ("portfolio", "quarantine", "portfolio_meta", "stress")}
+        out["changes"] = self._changes(before, after, v, d)
         return out
+
+    def _changes(self, before: dict, after: dict, v, d: Doc) -> dict:
+        moves = sorted(({"company": c, "sector": self.sector[c], "before": before.get(c, 0.0), "after": after.get(c, 0.0),
+                         "delta": round(after.get(c, 0.0) - before.get(c, 0.0), 4)} for c in set(before) | set(after)),
+                       key=lambda m: -abs(m["delta"]))
+        moves = [m for m in moves if abs(m["delta"]) >= 0.0005][:8]
+        tilt, events = self.macro_tilt()
+        if v.status == "reject":
+            why = "Rejected as a prompt-injection attempt. The text was never shown to any model and has no effect on forecasts or the portfolio."
+        elif v.status == "quarantine":
+            why = ("Quarantined: kept out of the analysis because it is " + ("; ".join(v.reasons[:2]) or "unverified")
+                   + ". It cannot move forecasts until a high-trust source corroborates it.")
+        elif d.kind == "macro" and events:
+            tl = ", ".join(f"{s} {t:+.2f}" for s, t in sorted(tilt.items(), key=lambda x: x[1]) if t)
+            why = f"Accepted as a trusted macro event ({events[-1]['effect']}). Rate-sensitive sectors are re-scored ({tl}) and the optimiser re-balances within the same risk limits."
+        else:
+            why = "Accepted as trusted evidence. It is added to that company's file and re-checked by the citation verifier."
+        if not moves: why += " Portfolio weights did not change."
+        return {"explanation": why, "moves": moves, "positions_before": len(before), "positions_after": len(after)}
