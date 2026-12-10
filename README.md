@@ -2,9 +2,23 @@
 
 An autonomous, sourced and manipulation-resistant AI research desk for Indian equities (**paper trading only**), built for promptwaves 2026.
 
-**Live demo:** https://signal-desk-jzo2.onrender.com (free tier: the first load after idle can take a minute while it wakes up)
+**Live demo:** https://signal-desk-jzo2.onrender.com (free tier: the first load after idle can take a minute or more while it wakes up)
 
 > Research and education only, not investment advice. Paper trades only. Forecasts are probabilities, not promises. Past or simulated performance does not predict future returns, and investing carries risk of loss.
+
+## Submission
+| Item | Link |
+|---|---|
+| Live demo (deployed) | https://signal-desk-jzo2.onrender.com |
+| GitHub repository | https://github.com/NightFury2415/signal-desk |
+| Project PDF (overview, requirements, screenshots) | [docs/Signal_Desk_Submission.pdf](docs/Signal_Desk_Submission.pdf) |
+| Screenshots | [docs/screenshots/](docs/screenshots/) |
+
+**Try it as a judge:** open the live demo, use the *Market Shock lab* to add a real shock, a fake rumour or a poisoned document (or your own item under *Add your own item*), and watch the desk screen it, re-run the analysis and explain what changed. Pick a company under *Ask about a company* to see the Bull, Bear and Skeptic debate with every claim linked to its source.
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+![Company analysis with cited claims](docs/screenshots/04-company-analysis.png)
+![Fake shock quarantined](docs/screenshots/06-shock-fake-fraud.png)
 
 ## Design principle
 LLMs read and write; **code verifies**. Nothing the model says reaches a forecast or the user unless deterministic checks pass.
@@ -43,7 +57,7 @@ Optional LLM agents: set `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`)
 - Rule-based sentiment is crude; the LLM path improves extraction but is always re-verified.
 
 ## AI disclosure
-Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: Gemini 3.5 Flash Lite via Google AI Studio (offline fallback when no key is set).
+Built with Claude (Anthropic) as an AI coding assistant (code, tests and this README were written with it and reviewed by the author). Optional runtime LLM: Gemini 3.5 Flash Lite via Google AI Studio (offline fallback when no key is set).
 
 ## Security and accessibility notes
 - No secrets in the repo; the LLM key is read from environment variables only (`.env` is git-ignored).
