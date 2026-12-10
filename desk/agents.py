@@ -46,7 +46,7 @@ def analyst(role: str, company: str, docs: list[Doc], use_llm: bool = True) -> t
         if res and isinstance(res.get("claims"), list):
             try: return [Claim(str(c["text"]), str(c["doc_id"]), str(c["quote"])) for c in res["claims"]][:8], "llm"
             except Exception: llm.STATE["error"] = "model JSON missing claim fields"
-        return _rule_claims(role, docs), f"rules (LLM failed: {llm.STATE['error']})"
+        return _rule_claims(role, docs), f"rules (LLM {llm.short_error()})"
     return _rule_claims(role, docs), "rules"
 
 def relevant(d: Doc, company: str) -> bool:

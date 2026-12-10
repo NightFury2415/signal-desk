@@ -113,3 +113,22 @@ def test_slow_llm_degrades_fast_and_never_blocks_other_requests(monkeypatch):
     time.sleep(2.0)                                                      # the background run finishes and is cached for next time
     r3 = client.get(f"/api/company/{code}"); assert r3.status_code == 200 and "notice" not in r3.json()
     api._EV.clear(); api._RESP.clear()
+
+
+def test_rate_limited_llm_degrades_with_notice_and_cools_down(monkeypatch):
+    import httpx, time as _t
+    from desk import llm
+    calls = {"n": 0}
+    class R429:
+        status_code = 429; text = "quota"
+        def raise_for_status(self): raise httpx.HTTPStatusError("429", request=None, response=self)
+    def post(*a, **k): calls["n"] += 1; return R429()
+    monkeypatch.setattr(llm, "provider", lambda: "openai"); monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setitem(llm._COOL, "until", 0.0); monkeypatch.setenv("OPENAI_API_KEY", "x")
+    api._EV.clear(); api._RESP.clear(); api._INFLIGHT.clear()
+    code = list(api.desk().sector)[2]
+    r = client.get(f"/api/company/{code}"); j = r.json()
+    assert r.status_code == 200 and "rate-limited" in j["debate"]["bull"]["source"] and "rate-limited" in j["notice"]
+    assert "quota" not in j["debate"]["bull"]["source"]                  # provider error text is never shown to users
+    n = calls["n"]; client.get(f"/api/company/{code}"); assert calls["n"] == n   # cooling down: no further provider calls
+    llm._COOL["until"] = 0.0; api._EV.clear(); api._RESP.clear()

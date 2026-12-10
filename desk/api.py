@@ -108,6 +108,8 @@ def analyse(code: str, use_llm: bool, lang: str) -> dict:
         except Exception: t = None
         if t: out["explanation"], out["language"] = t, lang
         else: notice = notice or "Translation was not ready, so this is shown in English; press Analyse again to retry."
+    if use_llm and pre is not None and notice is None and any(str(pre[r]["source"]).startswith("rules") for r in ("bull", "bear", "skeptic")):
+        notice = "The AI model was rate-limited or unavailable for part of this analysis, so those agents used the rule-based fallback (every claim is still citation-checked). Press Analyse again in a minute for the full AI result."
     if notice: out["notice"] = notice
     elif pre is not None or not use_llm:
         with _LOCK:
@@ -119,7 +121,7 @@ def analyse(code: str, use_llm: bool, lang: str) -> dict:
 def warm():
     """Pre-compute the AI analysis for a few well-known names so the first click in a demo is instant."""
     if not llm_mod.provider(): return
-    for c in os.getenv("DESK_WARM_LIST", "MARUTI,RELIANCE,TCS,INFY,HDFCBANK").split(","):
+    for c in os.getenv("DESK_WARM_LIST", "MARUTI,RELIANCE").split(","):
         try:
             if c.strip() in desk().sector: analyse(c.strip(), True, "en")
         except Exception: logging.getLogger("signal-desk").exception("warm-up failed for %s", c)

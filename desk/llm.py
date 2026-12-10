@@ -2,7 +2,7 @@
 LLM output is re-verified by code (citations) so a weak or hostile model cannot inject unsupported claims.
 Env: ANTHROPIC_API_KEY (default model claude-sonnet-5-5) or OPENAI_API_KEY (+ OPENAI_BASE_URL). DESK_MODEL overrides."""
 from __future__ import annotations
-import os, json, re, httpx
+import os, json, re, time, httpx
 
 def provider() -> str | None:
     if os.getenv("ANTHROPIC_API_KEY"): return "anthropic"
@@ -13,6 +13,13 @@ def model_name() -> str:
     return os.getenv("DESK_MODEL") or ("claude-sonnet-5-5" if provider() == "anthropic" else "gpt-4o-mini")
 
 STATE = {"error": None}
+_COOL = {"until": 0.0}          # circuit breaker: after a 429 (quota / rate limit) stop hammering the provider for a short while
+COOLDOWN = float(os.getenv("DESK_LLM_COOLDOWN", "25"))
+
+def short_error() -> str:
+    e = STATE["error"] or "unavailable"
+    m = re.match(r"HTTP (\d+)", e)
+    return {"429": "rate-limited"}.get(m.group(1), f"HTTP {m.group(1)}") if m else e.split(":")[0][:40]
 
 def _gemini() -> bool:
     return "generativelanguage.googleapis.com" in os.getenv("OPENAI_BASE_URL", "")
@@ -20,6 +27,7 @@ def _gemini() -> bool:
 def complete(system: str, user: str, max_tokens: int = 3000, timeout: float = float(os.getenv("DESK_LLM_TIMEOUT", "25"))) -> str | None:
     p = provider(); STATE["error"] = None
     if not p: return None
+    if time.time() < _COOL["until"]: STATE["error"] = "HTTP 429: cooling down after a rate limit"; return None
     try:
         if p == "anthropic":
             r = httpx.post("https://api.anthropic.com/v1/messages", timeout=timeout,
@@ -41,6 +49,7 @@ def complete(system: str, user: str, max_tokens: int = 3000, timeout: float = fl
         return out
     except httpx.HTTPStatusError as e:
         STATE["error"] = f"HTTP {e.response.status_code}: {e.response.text[:200]}"
+        if e.response.status_code == 429: _COOL["until"] = time.time() + COOLDOWN
     except Exception as e:
         STATE["error"] = f"{type(e).__name__}: {str(e)[:200]}"
     return None            # any failure -> caller falls back to offline logic
