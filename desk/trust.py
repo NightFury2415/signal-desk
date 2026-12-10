@@ -7,6 +7,7 @@ All deterministic, so it works offline and cannot itself be prompt-injected.
 """
 from __future__ import annotations
 import re, unicodedata
+from functools import lru_cache
 from dataclasses import dataclass, field
 from .schema import Doc
 from .store import DocStore, tokens
@@ -44,9 +45,10 @@ class Verdict:
     reasons: list[str] = field(default_factory=list)
     trust: float = 0.0
 
-def shingles(text: str, n: int = 3) -> set:
+@lru_cache(maxsize=20000)          # documents are screened again on every feed item; their fingerprints never change
+def shingles(text: str, n: int = 3) -> frozenset:
     t = tokens(text)
-    return {" ".join(t[i:i + n]) for i in range(max(len(t) - n + 1, 1))}
+    return frozenset(" ".join(t[i:i + n]) for i in range(max(len(t) - n + 1, 1)))
 
 def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
