@@ -2,7 +2,7 @@
 
 An autonomous, sourced and manipulation-resistant AI research desk for Indian equities (**paper trading only**), built for promptwaves 2026.
 
-**Live demo:** https://signal-desk-jzo2.onrender.com (free tier: the first load after idle can take a minute or more while it wakes up)
+**Live demo:** https://signal-desk-jzo2.onrender.com
 
 > Research and education only, not investment advice. Paper trades only. Forecasts are probabilities, not promises. Past or simulated performance does not predict future returns, and investing carries risk of loss.
 
