@@ -1,0 +1,92 @@
+{
+  "company": "MARUTI",
+  "sector": "Auto",
+  "asof": "2026-12-09",
+  "forecast": {
+    "p_beat_index": 0.466,
+    "model_p": 0.477,
+    "horizon_days": 20,
+    "evidence_shift_logit": -0.046,
+    "statement": "47% chance to beat the market index over the next 20 trading days"
+  },
+  "debate": {
+    "bull": {
+      "source": "rules",
+      "claims": [
+        {
+          "text": "According to chairman RC Bhargava, the growth will be driven by renewed small car demand.",
+          "doc_id": "MARUTI-NEWS-4",
+          "quote": "According to chairman RC Bhargava, the growth will be driven by renewed small car demand."
+        },
+        {
+          "text": "Maruti Suzuki India Ltd (BOM:532500) (Q1 2027) Earnings Call Highlights: Record Volumes Amid ....",
+          "doc_id": "MARUTI-NEWS-7",
+          "quote": "Maruti Suzuki India Ltd (BOM:532500) (Q1 2027) Earnings Call Highlights: Record Volumes Amid ...."
+        }
+      ],
+      "dropped": [],
+      "faithfulness": 1.0
+    },
+    "bear": {
+      "source": "rules",
+      "claims": [
+        {
+          "text": "Maruti Suzuki quarterly profit falls 26.8% despite sales growth.",
+          "doc_id": "MARUTI-NEWS-1",
+          "quote": "Maruti Suzuki quarterly profit falls 26.8% despite sales growth."
+        },
+        {
+          "text": "Maruti Suzuki attributed the profit fall to commodity price increases.",
+          "doc_id": "MARUTI-NEWS-1",
+          "quote": "Maruti Suzuki attributed the profit fall to commodity price increases."
+        },
+        {
+          "text": "Strong demand drives 33% domestic volume growth and market share gains, but commodity costs and supply chain shifts pressure profitability.",
+          "doc_id": "MARUTI-NEWS-7",
+          "quote": "Strong demand drives 33% domestic volume growth and market share gains, but commodity costs and supply chain shifts pressure profitability."
+        }
+      ],
+      "dropped": [],
+      "faithfulness": 1.0
+    },
+    "skeptic": {
+      "source": "rules",
+      "claims": [
+        {
+          "text": "Maruti Suzuki eyes 6.3 million-unit India car market by FY31.",
+          "doc_id": "MARUTI-NEWS-4",
+          "quote": "Maruti Suzuki eyes 6.3 million-unit India car market by FY31."
+        },
+        {
+          "text": "Maruti Suzuki India Limited has informed the Exchange about Maruti Suzuki Production Volume: November 2026",
+          "doc_id": "MARUTI-NSE-0",
+          "quote": "Maruti Suzuki India Limited has informed the Exchange about Maruti Suzuki Production Volume: November 2026"
+        },
+        {
+          "text": "Maruti Suzuki India Limited has informed the Exchange regarding a press release dated December 01, 2026, titled \"Maruti Suzuki sales in November 2026\".",
+          "doc_id": "MARUTI-NSE-1",
+          "quote": "Maruti Suzuki India Limited has informed the Exchange regarding a press release dated December 01, 2026, titled \"Maruti Suzuki sales in November 2026\"."
+        }
+      ],
+      "dropped": [],
+      "faithfulness": 1.0
+    },
+    "judge": {
+      "evidence_score": -0.183,
+      "bull_weight": 1.2,
+      "bear_weight": 1.8,
+      "verdict": "more cautious than peers",
+      "absolute_score": -0.12
+    },
+    "macro": {
+      "sector_tilt": 0.0,
+      "events": []
+    },
+    "raw_score": -0.12,
+    "score": -0.1827872340425532
+  },
+  "ignored_items": [],
+  "explanation": "MARUTI (Auto): our desk estimates a 47% chance that this company beats the market over the next 20 trading days (about a month). Odds near 50% mean we see no strong edge.\n\nWhat supports it: \"According to chairman RC Bhargava, the growth will be driven by renewed small car demand.\" [MARUTI-NEWS-4] \"Maruti Suzuki India Ltd (BOM:532500) (Q1 2027) Earnings Call Highlights: Record Volumes Amid ....\" [MARUTI-NEWS-7]\n\nWhat worries us: \"Maruti Suzuki quarterly profit falls 26.8% despite sales growth.\" [MARUTI-NEWS-1] \"Maruti Suzuki attributed the profit fall to commodity price increases.\" [MARUTI-NEWS-1]\n\nHow reliable are such forecasts? In walk-forward testing the model's Brier score was 0.2496 versus 0.25 for a coin flip (lower is better).",
+  "language": "en",
+  "disclosure": "Education and research only, not investment advice. Paper trading only: no real money or live trades. Forecasts are probabilities, not promises; past or simulated results do not predict future returns, and you can lose money investing."
+}

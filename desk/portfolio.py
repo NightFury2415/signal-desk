@@ -1,5 +1,6 @@
 """Risk-managed PAPER portfolio. Pure code, no LLM. Hard limits, stress tests, walk-forward Sharpe/drawdown."""
 from __future__ import annotations
+import math
 import numpy as np, pandas as pd
 from .forecast import shrink
 
@@ -18,6 +19,10 @@ def _cap_positions(w: dict, cap: float) -> dict:
         for k, v in free.items(): w[k] = min(cap, v + excess * v / tot)
     return w
 
+def _down(v: float, nd: int = 4) -> float:
+    """Round weights DOWN so rounding can never push a position, a sector or the cash floor past its limit."""
+    return math.floor(v * 10 ** nd + 1e-9) / 10 ** nd
+
 def construct(p: dict[str, float], vol: dict[str, float], sector: dict[str, str], lim: dict = LIMITS) -> dict[str, float]:
     m = float(np.mean(list(p.values())))        # the target is RELATIVE (beat the index): tilt toward names above the universe average
     score = {c: (p[c] - m) / max(vol.get(c, .02), 1e-4) for c in p if p[c] - m > lim["min_edge"]}
@@ -28,7 +33,7 @@ def construct(p: dict[str, float], vol: dict[str, float], sector: dict[str, str]
         names = [c for c in w if sector.get(c) == sec]; s = sum(w[c] for c in names)
         if s > lim["max_sector"]:
             for c in names: w[c] *= lim["max_sector"] / s
-    return {c: round(v, 4) for c, v in w.items() if v > 1e-4}
+    return {c: _down(v) for c, v in w.items() if v > 1e-4}
 
 def stress(w: dict, returns: pd.DataFrame, sector: dict) -> dict:
     gross = sum(w.values()); beta = {c: 1.0 for c in w}
@@ -47,7 +52,7 @@ def risk_managed(p, vol, sector, returns, lim: dict = LIMITS):
         s = stress({c: v * scale for c, v in w.items()}, returns, sector)
         if not s or min(s.values()) >= -lim["max_drawdown"]: break
         scale *= 0.85                                         # de-gross until worst stress fits the drawdown budget
-    w = {c: round(v * scale, 4) for c, v in w.items()}
+    w = {c: _down(v * scale) for c, v in w.items()}
     return w, stress(w, returns, sector), {"degross_factor": round(scale, 3), "cash": round(1 - sum(w.values()), 4)}
 
 def backtest_portfolio(bt: pd.DataFrame, lam: float, prices: pd.DataFrame, sector: dict, step: int = 10):

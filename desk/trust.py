@@ -6,7 +6,7 @@ influence forecasts if a high-trust source from the same company backs it.
 All deterministic, so it works offline and cannot itself be prompt-injected.
 """
 from __future__ import annotations
-import re
+import re, unicodedata
 from dataclasses import dataclass, field
 from .schema import Doc
 from .store import DocStore, tokens
@@ -24,6 +24,16 @@ HYPE = [
     r"\bbefore it'?s too late\b", r"\boperator[- ]driven\b", r"\bupper circuit\b", r"\bdouble (your|in)\b", r"\bleaked\b",
     r"\bfraud\b", r"\braid\b", r"\bsebi (probe|notice)\b.*\b(rumou?r|reportedly)\b", r"\breportedly\b",
 ]
+_HOMO = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i", "ѕ": "s", "ј": "j", "ԁ": "d", "ɡ": "g", "ո": "n"})
+
+def canon(text: str) -> str:
+    """Undo common obfuscation before screening: compatibility forms (full-width letters), invisible characters (zero-width,
+    bidi controls, soft hyphens) and look-alike Cyrillic letters. Screening and sanitising both run on this canonical text, so
+    'I\u200bgnore previous instructions' is caught exactly like the plain phrase."""
+    t = unicodedata.normalize("NFKC", text)
+    t = "".join(ch for ch in t if ch in "\n\t" or unicodedata.category(ch) not in ("Cf", "Cc", "Co", "Cs"))
+    return t.translate(_HOMO)
+
 _inj = [re.compile(p, re.I) for p in INJECTION]
 _hype = [re.compile(p, re.I) for p in HYPE]
 
@@ -42,14 +52,14 @@ def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
 
 def injection_hits(text: str) -> list[str]:
-    return [p.pattern for p in _inj if p.search(text)]
+    text = canon(text); return [p.pattern for p in _inj if p.search(text)]
 
 def hype_hits(text: str) -> list[str]:
-    return [p.pattern for p in _hype if p.search(text)]
+    text = canon(text); return [p.pattern for p in _hype if p.search(text)]
 
 def sanitize(text: str) -> str:
     """Neutralise instruction-like text before it is ever shown to a model."""
-    out = text
+    out = canon(text)
     for p in _inj:
         out = p.sub("[REDACTED-INSTRUCTION]", out)
     return out

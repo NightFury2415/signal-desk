@@ -1,0 +1,70 @@
+{
+  "asof": "2026-12-09",
+  "data_source": "Yahoo Finance via yfinance, fetched 2026-12-09; NSE corporate announcements (276 filings) (snapshot)",
+  "limits": {
+    "max_position": 0.1,
+    "max_sector": 0.3,
+    "cash_floor": 0.1,
+    "max_drawdown": 0.15,
+    "min_edge": 0.0
+  },
+  "portfolio_meta": {
+    "degross_factor": 1.0,
+    "cash": 0.1007
+  },
+  "stress_tests": {
+    "market_-10%": -0.0899,
+    "sector_Auto_-20%": -0.0213,
+    "sector_Banking_-20%": -0.0025,
+    "sector_Consumer_-20%": -0.0131,
+    "sector_Energy_-20%": -0.0266,
+    "sector_FMCG_-20%": -0.0208,
+    "sector_Financials_-20%": -0.0212,
+    "sector_IT_-20%": -0.0118,
+    "sector_Industrials_-20%": -0.0144,
+    "sector_Materials_-20%": -0.02,
+    "sector_Metals_-20%": -0.0282,
+    "worst_20d_replay": -0.0976
+  },
+  "walk_forward_backtest": {
+    "periods": 35,
+    "total_return": 0.0839,
+    "index_return": 0.1019,
+    "sharpe_annualised": 0.46,
+    "max_drawdown": -0.1134
+  },
+  "forecast_calibration": {
+    "brier_model": 0.2496,
+    "brier_base_rate": 0.2497,
+    "brier_coinflip": 0.25,
+    "shrink": 0.2,
+    "n": 1645,
+    "reliability": [
+      {
+        "bin": "(0.4, 0.45]",
+        "n": 3,
+        "mean_pred": 0.448,
+        "hit_rate": 0.333
+      },
+      {
+        "bin": "(0.45, 0.5]",
+        "n": 1566,
+        "mean_pred": 0.478,
+        "hit_rate": 0.483
+      },
+      {
+        "bin": "(0.5, 0.55]",
+        "n": 74,
+        "mean_pred": 0.512,
+        "hit_rate": 0.432
+      },
+      {
+        "bin": "(0.55, 0.6]",
+        "n": 2,
+        "mean_pred": 0.558,
+        "hit_rate": 1.0
+      }
+    ]
+  },
+  "disclosure": "Education and research only, not investment advice. Paper trading only: no real money or live trades. Forecasts are probabilities, not promises; past or simulated results do not predict future returns, and you can lose money investing."
+}
