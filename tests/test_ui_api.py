@@ -72,3 +72,44 @@ def test_concurrent_feed_and_reads_never_fail():
         res = [f.result() for f in [ex.submit(post, i) for i in range(12)] + [ex.submit(read, i) for i in range(12)]]
     api.LIMIT = 30; api._HITS.clear()
     assert set(res) == {200}
+
+
+import desk.api as api
+
+
+def _fake_llm(monkeypatch, delay):
+    """Pretend an LLM is configured; every model call takes `delay` seconds and returns no claims."""
+    import time as _t
+    from desk import llm
+    calls = {"n": 0}
+    def slow_json(system, user, **kw):
+        calls["n"] += 1; _t.sleep(delay); return {"claims": []}
+    monkeypatch.setattr(llm, "provider", lambda: "openai")
+    monkeypatch.setattr(llm, "complete_json", slow_json)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: None)
+    api._EV.clear(); api._RESP.clear(); api._INFLIGHT.clear()
+    return calls
+
+def test_llm_analysis_runs_agents_in_parallel_and_is_cached(monkeypatch):
+    import time
+    calls = _fake_llm(monkeypatch, 0.4)
+    code = next(iter(api.desk().sector))
+    t = time.time(); r = client.get(f"/api/company/{code}"); took = time.time() - t
+    assert r.status_code == 200 and calls["n"] == 3 and took < 1.0      # 3 x 0.4s side by side, not one after another
+    t = time.time(); r2 = client.get(f"/api/company/{code}"); assert calls["n"] == 3 and time.time() - t < 0.2     # served from cache
+    assert r2.json()["debate"]["bull"]["source"] == "llm"
+
+def test_slow_llm_degrades_fast_and_never_blocks_other_requests(monkeypatch):
+    import time, concurrent.futures as cf
+    calls = _fake_llm(monkeypatch, 1.5)
+    monkeypatch.setattr(api, "BUDGET", 0.3)
+    code = list(api.desk().sector)[1]
+    with cf.ThreadPoolExecutor(2) as ex:
+        slow = ex.submit(client.get, f"/api/company/{code}")
+        time.sleep(0.1); t = time.time(); ov = client.get("/api/overview"); ov_took = time.time() - t
+        r = slow.result()
+    assert ov.status_code == 200 and ov_took < 1.0                       # the dashboard is not stuck behind a slow model
+    assert r.status_code == 200 and "notice" in r.json() and r.json()["debate"]["bull"]["source"] == "rules"
+    time.sleep(2.0)                                                      # the background run finishes and is cached for next time
+    r3 = client.get(f"/api/company/{code}"); assert r3.status_code == 200 and "notice" not in r3.json()
+    api._EV.clear(); api._RESP.clear()

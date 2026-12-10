@@ -1,6 +1,6 @@
 """The research desk end to end: screen -> research -> debate -> forecast -> risk-managed portfolio -> plain-language explanation."""
 from __future__ import annotations
-import re
+import re, copy
 import numpy as np
 from datetime import date, timedelta
 from . import forecast as fc, portfolio as pf, llm
@@ -25,7 +25,7 @@ class Desk:
         fcs, self.report, self.bt, self.lam = fc.forecast_now(self.prices, self.volume)
         self.model_p = {c: v["model_p"] for c, v in fcs.items()}
         self.pbt, _ = pf.backtest_portfolio(self.bt, self.lam, self.prices, self.sector)
-        self._cache: dict = {}; self._tr: dict = {}
+        self._cache: dict = {}; self._tr: dict = {}; self._ver = 0      # _ver changes whenever the document store changes
 
     # ---- evidence ----
     def blocked(self) -> set[str]:
@@ -45,8 +45,9 @@ class Desk:
                 for s_, v in RATE_SENSITIVE.items(): tilt[s_] = tilt.get(s_, 0) + (v if sgn < 0 else -v)
         return tilt, used
 
-    def evidence(self, c: str, use_llm: bool = False) -> dict:
-        ev = debate(c, self._docs_for(c), self.store, self.blocked(), use_llm)
+    def evidence(self, c: str, use_llm: bool = False, pre: dict | None = None) -> dict:
+        """`pre` is a debate result computed elsewhere (the API runs slow LLM calls outside its lock and passes the result in)."""
+        ev = copy.deepcopy(pre) if pre is not None else debate(c, self._docs_for(c), self.store, self.blocked(), use_llm)
         tilt, used = self.macro_tilt(); mt = tilt.get(self.sector[c], 0.0)
         ev["macro"] = {"sector_tilt": round(mt, 2), "events": used}
         ev["raw_score"] = float(ev["judge"]["evidence_score"] + mt)
@@ -100,8 +101,8 @@ class Desk:
                         "reasons": v.reasons, "preview": sanitize(d.text)[:140]})
         return out[::-1]                           # newest first
 
-    def company(self, c: str, use_llm: bool = True, lang: str = "en") -> dict:
-        ev = self.evidence(c, use_llm); p = self.probability(c, ev)
+    def company(self, c: str, use_llm: bool = True, lang: str = "en", pre: dict | None = None) -> dict:
+        ev = self.evidence(c, use_llm, pre); p = self.probability(c, ev)
         rejected = [q for q in self.quarantine() if q["company"] == c]
         return {"company": c, "sector": self.sector[c], "asof": self.asof,
                 "forecast": {"p_beat_index": round(p, 3), "model_p": round(self.model_p[c], 3), "horizon_days": fc.H,
@@ -120,12 +121,17 @@ class Desk:
         lines.append(f"How reliable are such forecasts? In walk-forward testing the model's Brier score was {self.report['brier_model']} versus {self.report['brier_coinflip']} for a coin flip (lower is better).")
         text = "\n\n".join(lines)
         if lang in LANGS and lang != "en" and llm.provider():
-            key = (lang, text)
-            if key in self._tr: return self._tr[key]
-            t = llm.complete("You translate investor education text faithfully and simply for a first-time investor. Keep every number, percentage and [doc id] exactly unchanged, keep quotes as written, add nothing, and keep the risk wording: this is education, not advice.",
-                             f"Translate into {LANGS[lang]}:\n{text}")
-            if t: self._tr[key] = t; return t
+            return self.translate(text, lang) or text
         return text
+
+    def translate(self, text: str, lang: str) -> str | None:
+        """Translate with the LLM; cached. Safe to call without any lock (touches only the translation cache)."""
+        key = (lang, text)
+        if key in self._tr: return self._tr[key]
+        t = llm.complete("You translate investor education text faithfully and simply for a first-time investor. Keep every number, percentage and [doc id] exactly unchanged, keep quotes as written, add nothing, and keep the risk wording: this is education, not advice.",
+                         f"Translate into {LANGS[lang]}:\n{text}")
+        if t: self._tr[key] = t
+        return t
 
     # ---- live feed ----
     def add_item(self, kind: str, source: str, text: str, company: str | None = None, when: str | None = None) -> dict:
@@ -135,7 +141,7 @@ class Desk:
             notes.append(f"claimed kind '{kind}' but source '{source}' is not an authenticated publisher: downgraded to untrusted 'rss'"); kind = "rss"
         self._n_live += 1
         d = Doc(f"LIVE-{self._n_live}", company or None, kind, when or self.asof, source, text, {"account_age_days": 1} if kind == "social" else {})
-        self.store.add(d); self.verdicts = screen_all(self.store); self._cache.clear()
+        self.store.add(d); self.verdicts = screen_all(self.store); self._cache.clear(); self._ver += 1
         v = self.verdicts[d.doc_id]
         out = {"doc_id": d.doc_id, "status": v.status, "reasons": v.reasons + notes, "trust": v.trust}
         if company and company in self.prices.columns: out["analysis"] = self.company(company, use_llm=False)

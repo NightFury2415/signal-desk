@@ -104,7 +104,7 @@ async function loadCo(){$('coOut').innerHTML='<div class="skel" style="width:60%
  <p><b>Judge:</b> ${esc(j.judge.verdict)} (evidence score vs peers ${j.judge.evidence_score}). Evidence moved the odds by ${d.forecast.evidence_shift_logit} logit points, hard-capped.</p>
  <div class="debate">${ag('bull','Bull')}${ag('bear','Bear')}${ag('skeptic','Skeptic')}</div>
  <p class="mut">${dropped} claim(s) dropped by the citation verifier · ${d.ignored_items.length} item(s) ignored as untrustworthy</p>
- <h3 style="margin:10px 0 6px;font-size:14px">In plain language</h3><div class="expl" lang="${esc(d.language)}">${esc(d.explanation)}</div>${$('lang').value!==d.language?'<p class="mut">Translation needs an LLM key; showing English.</p>':''}`}
+ <h3 style="margin:10px 0 6px;font-size:14px">In plain language</h3><div class="expl" lang="${esc(d.language)}">${esc(d.explanation)}</div>${d.notice?`<p class="mut" role="status">${esc(d.notice)}</p>`:($('lang').value!==d.language?'<p class="mut">Translation needs an LLM key; showing English.</p>':'')}`}
 async function sendFeed(body){body=body||{kind:$('kind').value,source:$('src').value,text:$('txt').value,company:$('fco').value||null};
  $('feedOut').innerHTML='<div class="skel" style="width:50%"></div><p class="mut">Re-running analysis…</p>';let r;try{r=await api('/api/feed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch(e){return fail('feedOut',e)}
  const ch=r.changes, mv=(ch&&ch.moves||[]).map(m=>`<tr><td>${esc(m.company)}</td><td>${esc(m.sector)}</td><td>${pct(m.before)}</td><td>${pct(m.after)}</td><td style="color:${m.delta>0?'var(--ok)':'var(--bad)'}">${m.delta>0?'+':''}${(m.delta*100).toFixed(2)} pts</td></tr>`).join('');

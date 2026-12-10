@@ -17,7 +17,7 @@ STATE = {"error": None}
 def _gemini() -> bool:
     return "generativelanguage.googleapis.com" in os.getenv("OPENAI_BASE_URL", "")
 
-def complete(system: str, user: str, max_tokens: int = 3000, timeout: float = 60.0) -> str | None:
+def complete(system: str, user: str, max_tokens: int = 3000, timeout: float = float(os.getenv("DESK_LLM_TIMEOUT", "25"))) -> str | None:
     p = provider(); STATE["error"] = None
     if not p: return None
     try:

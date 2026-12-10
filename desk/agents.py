@@ -3,6 +3,7 @@ Agents only ever see sanitised text from documents that passed the trust screen.
 makes (LLM or rule-based) is run through the citation verifier; unverified claims are discarded."""
 from __future__ import annotations
 import re
+from concurrent.futures import ThreadPoolExecutor
 from . import llm
 from .schema import Claim, Doc
 from .store import DocStore
@@ -59,8 +60,11 @@ def debate(company: str, docs: list[Doc], store: DocStore, blocked: set[str], us
     sanitized = [Doc(d.doc_id, d.company, d.kind, d.date, d.source, sanitize(d.text), d.meta) for d in docs if d.doc_id not in blocked]
     view = DocStore(sanitized)
     res, kept_all = {}, 0
-    for role in ("bull", "bear", "skeptic"):
-        claims, src = analyst(role, company, sanitized, use_llm)
+    roles = ("bull", "bear", "skeptic")
+    if use_llm and llm.provider():            # three independent model calls: run them side by side, not one after another
+        with ThreadPoolExecutor(3) as ex: outs = list(ex.map(lambda r: analyst(r, company, sanitized, use_llm), roles))
+    else: outs = [analyst(r, company, sanitized, use_llm) for r in roles]
+    for role, (claims, src) in zip(roles, outs):
         kept, checks, faith = verify_all(claims, view, None)
         res[role] = {"source": src, "claims": [c.__dict__ for c in kept],
                      "dropped": [{"text": c.claim.text, "reason": c.reason} for c in checks if not c.ok], "faithfulness": round(faith, 2)}
