@@ -11,8 +11,11 @@ An autonomous, sourced and manipulation-resistant AI research desk for Indian eq
 |---|---|
 | Live demo (deployed) | https://signal-desk-jzo2.onrender.com |
 | GitHub repository | https://github.com/NightFury2415/signal-desk |
+| Demo video (screen recording, about 2 min) | [docs/Signal_Desk_Demo.mp4](docs/Signal_Desk_Demo.mp4) |
 | Project PDF (overview, requirements, screenshots) | [docs/Signal_Desk_Submission.pdf](docs/Signal_Desk_Submission.pdf) |
 | Screenshots | [docs/screenshots/](docs/screenshots/) |
+
+*The demo video is a screen recording of the app. The Gemini analysis and Hindi summary shown in it are real responses captured from the deployed site and replayed through the UI, because live model calls are slow on the free hosting tier.*
 
 **Try it as a judge:** open the live demo, use the *Market Shock lab* to add a real shock, a fake rumour or a poisoned document (or your own item under *Add your own item*), and watch the desk screen it, re-run the analysis and explain what changed. Pick a company under *Ask about a company* to see the Bull, Bear and Skeptic debate with every claim linked to its source.
 
