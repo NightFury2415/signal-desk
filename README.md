@@ -52,6 +52,8 @@ Built with Claude (Anthropic) as an AI coding assistant. Optional runtime LLM: G
 - Demo limitation: the API has no authentication, so deploy it behind one before any real use.
 
 ## Deploy
+**Render (one click):** New > Blueprint > pick this repo; `render.yaml` sets everything. Add `OPENAI_API_KEY` (a Google AI Studio key) in the service's environment settings, never in the repo. Without a key the app runs on its rule-based fallbacks.
+
 `Dockerfile` included (uses the committed snapshot, so it runs without outbound market-data access). Example on Google Cloud Run:
 `gcloud run deploy signal-desk --source . --region asia-south1 --allow-unauthenticated --set-env-vars OPENAI_API_KEY=...,OPENAI_BASE_URL=...,DESK_MODEL=...` (leave the env vars out to run rule-based/offline).
 

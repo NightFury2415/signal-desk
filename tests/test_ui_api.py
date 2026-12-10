@@ -60,3 +60,15 @@ def test_rate_limit_on_feed(monkeypatch):
     codes = [client.post("/api/feed", json={"text": "routine headline text", "kind": "news", "source": "x"}).status_code for _ in range(5)]
     assert codes[:3] == [200, 200, 200] and codes[3:] == [429, 429]
     api._HITS.clear()
+
+def test_concurrent_feed_and_reads_never_fail():
+    """Regression: judges add feed items while others browse. Shared desk state must be lock-protected (was a 500)."""
+    import concurrent.futures as cf, desk.api as api
+    api._HITS.clear(); api.LIMIT = 10_000
+    shocks = client.get("/api/shocks").json()
+    def post(i): return client.post("/api/feed", json=list(shocks.values())[i % 3]).status_code
+    def read(i): return client.get("/api/overview").status_code
+    with cf.ThreadPoolExecutor(8) as ex:
+        res = [f.result() for f in [ex.submit(post, i) for i in range(12)] + [ex.submit(read, i) for i in range(12)]]
+    api.LIMIT = 30; api._HITS.clear()
+    assert set(res) == {200}

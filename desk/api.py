@@ -2,7 +2,7 @@
 from __future__ import annotations
 import os
 from functools import lru_cache
-import time
+import logging, threading, time
 from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -29,7 +29,8 @@ async def harden(request: Request, call_next):
         q.append(now)
     try:
         resp = await call_next(request)
-    except Exception:                                                    # never leak internals
+    except Exception:                                                    # never leak internals to the client, but log them
+        logging.getLogger("signal-desk").exception("unhandled error on %s", request.url.path)
         resp = JSONResponse({"detail": "internal error"}, status_code=500)
     resp.headers.update({"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
                          "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()"})
@@ -37,6 +38,10 @@ async def harden(request: Request, call_next):
 
 @lru_cache(maxsize=1)
 def desk() -> Desk: return Desk(load())
+
+# The desk holds shared mutable state (document store, verdicts, caches). Requests run in a thread pool, so every call that
+# reads or changes it goes through one lock; judges adding feed items while others browse must never see a half-updated desk.
+_LOCK = threading.RLock()
 
 class FeedItem(BaseModel):
     kind: str = Field("news", description="news | rss | social | macro | filing")
@@ -60,7 +65,8 @@ def shock_presets() -> dict:
     }
 
 @app.get("/api/overview")
-def overview(): return desk().overview()
+def overview():
+    with _LOCK: return desk().overview()
 
 @app.get("/api/companies")
 def companies(): return {"companies": [{"code": c, "sector": s} for c, s in desk().sector.items()]}
@@ -69,12 +75,12 @@ def companies(): return {"companies": [{"code": c, "sector": s} for c, s in desk
 def company(code: str, llm: bool = True, lang: str = "en"):
     if code not in desk().sector: raise HTTPException(404, "unknown company code")
     if lang not in LANGS: raise HTTPException(400, "unsupported language")
-    return desk().company(code, use_llm=llm, lang=lang)
+    with _LOCK: return desk().company(code, use_llm=llm, lang=lang)
 
 @app.post("/api/feed")
 def feed(item: FeedItem):
     if item.company and item.company not in desk().sector: raise HTTPException(404, "unknown company code")
-    return desk().add_item(item.kind, item.source, item.text, item.company, item.date)
+    with _LOCK: return desk().add_item(item.kind, item.source, item.text, item.company, item.date)
 
 @app.get("/api/llm_check")
 def llm_check():

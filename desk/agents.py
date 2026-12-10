@@ -9,15 +9,15 @@ from .store import DocStore
 from .cite import verify_all
 from .trust import sanitize
 
-POS = re.compile(r"\b(grew|growth|strong|higher|beat|record|robust|improv\w+|raised|upgrade\w*|on track|confirmed)\b", re.I)
-NEG = re.compile(r"\b(declin\w+|weak|lower|miss(ed)?|cut|loss|slump|downgrad\w+|delay\w*|pressure|moderate|probe|default)\b", re.I)
+POS = re.compile(r"\b(grew|growth|strong|higher|beat|record|robust|improv\w+|raised|upgrade\w*|on track|confirmed|surg\w+|rall(y|ies|ied)|gains?|rose|rises?|wins?|won|order book|outperform\w*)\b", re.I)
+NEG = re.compile(r"\b(declin\w+|weak\w*|lower|miss(ed)?|cut|loss(es)?|slump\w*|downgrad\w+|delay\w*|pressure|moderate|probe|default|concerns?|weigh\w*|sold|sell-?off|falls?|fell|drops?|dropped|plunge\w*|warns?|warning|lawsuit|fraud|penalty|slows?|slowdown)\b", re.I)
 
 def sentences(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) >= 20]
 
 def polarity(s: str) -> int:
     p, n = bool(POS.search(s)), bool(NEG.search(s))
-    return 1 if p and not n else -1 if n and not p else 0
+    return -1 if n else 1 if p else 0                       # negative wording wins ties: "growth concerns" is bad news
 
 def _rule_claims(role: str, docs: list[Doc]) -> list[Claim]:
     want = {"bull": 1, "bear": -1}.get(role)
@@ -48,7 +48,14 @@ def analyst(role: str, company: str, docs: list[Doc], use_llm: bool = True) -> t
         return _rule_claims(role, docs), f"rules (LLM failed: {llm.STATE['error']})"
     return _rule_claims(role, docs), "rules"
 
+def relevant(d: Doc, company: str) -> bool:
+    """Filings and results are always about the company. News/social/rss must actually mention it (feeds also carry market round-ups)."""
+    if d.kind not in ("news", "rss", "social"): return True
+    name = company.replace("_", "[ -]?")
+    return bool(re.search(rf"\b{name}\b", d.text, re.I))
+
 def debate(company: str, docs: list[Doc], store: DocStore, blocked: set[str], use_llm: bool = True) -> dict:
+    docs = [d for d in docs if relevant(d, company)] or docs
     sanitized = [Doc(d.doc_id, d.company, d.kind, d.date, d.source, sanitize(d.text), d.meta) for d in docs if d.doc_id not in blocked]
     view = DocStore(sanitized)
     res, kept_all = {}, 0
